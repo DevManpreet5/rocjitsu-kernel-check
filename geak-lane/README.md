@@ -1,4 +1,4 @@
-# CPU fast lane (off by default)
+# CPU fast lane for GEAK (off by default)
 
 Checks a new kernel in AMD's rocJITsu emulator before GEAK's GPU unit test, so the GPU does not spend time on broken kernels.
 It uses the task's own inputs, call, float64 reference and error bound. It runs odd sizes (1, 17, 33, 131 ... within the contract's limits) and then the task's real sizes, small to large, as far as they fit in `KC_MB` (600 MB of data). Real sizes matter: a big size can take another code path that no small size reaches.
@@ -26,7 +26,11 @@ It uses the task's own inputs, call, float64 reference and error bound. It runs 
 3. Edit `lane.env`: Python with torch + the server's Triton version, the `rocjitsu` program, and a work folder (`KC_ROOT`; everything the sandbox may read must be below it).
 4. Run `lane.py` once on an unchanged task. It must say PASS. If not, do not turn it on for that task.
 
+## Results
+It stopped 25 of 25 planted bugs and none of 12 good kernels. Calculated over a whole run, it saves 28 to 35 % of the GPU test time, but hardly any total time. How I measured this: [docs/FAST_LANE_AND_PREBUILD.md](https://github.com/DevManpreet5/rocjitsu-kernel-check/blob/main/docs/FAST_LANE_AND_PREBUILD.md).
+
 ## Limits
+- It has not run on a real AMD GPU yet, or inside a full GEAK run with an agent.
 - It frees GPU time, not clock time. V5 reserves the GPU for a task the whole time, so the gain is only real if other work can use the GPU while the CPU checks run.
 - Emulator times mean nothing. Speed is only ever measured on the GPU.
 - Sizes that do not fit are not checked, and real hardware can behave differently. That is why the winner still gets the full GPU test.

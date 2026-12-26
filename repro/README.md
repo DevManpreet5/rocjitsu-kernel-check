@@ -1,9 +1,11 @@
 # One script per finding
+New here? Start with the first row: it is the Triton bug from the [post](https://devmanpreet5-portfolio.vercel.app/blog2/index.html), in 19 lines. [docs/SETUP.md](../docs/SETUP.md) installs what you need.
+
 Run them with `scripts/emu.sh ARCH TRITON repro/SCRIPT.py [-- args]`, or directly with Python on a real GPU. "Not reported" means: several searches on 2026-12-25 found no public issue or pull request.
 
 | Script | Run it with | What it shows | Status |
 |---|---|---|---|
-| `triton_pingpong_race.py` | gfx950, any Triton from 3.8.0 to main | Triton's ping-pong schedule gives wrong output, plain Triton, all inputs 1 | not reported, emulator only |
+| `triton_pingpong_race.py` | gfx950, any Triton from 3.8.0 to main | Triton's ping-pong schedule gives wrong output, plain Triton, all inputs 1. Add `-- rounds=3` for a K where it does not show ([why](../docs/PINGPONG_BUG.md#which-k-shows-it)) | not reported, emulator only |
 | `pingpong_control.py -- round` / `noround` | gfx950 | the same kernel is wrong only if the loop also rounds its input | control for the one above |
 | `batched_a16wfp4_big_tile.py` | gfx950 3.9.0, aiter | the same bug through aiter with a shipped setting | not reported |
 | `afp8_preshuffle_too_much_lds.py` | gfx950 3.9.0, aiter | a shipped setting needs more shared memory than the GPU has | not reported |

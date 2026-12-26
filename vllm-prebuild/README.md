@@ -2,6 +2,8 @@
 
 Triton compiles each kernel the first time it is used. This tool does it earlier, on any Linux machine with a CPU. No GPU is needed.
 
+vLLM's tuning for its mixture-of-experts kernel needs 43,904 different kernels. They took 61 minutes on 10 cores, and the emulated MI300X then loaded all of them and compiled none. More numbers: [docs/FAST_LANE_AND_PREBUILD.md](../docs/FAST_LANE_AND_PREBUILD.md).
+
     export VLLM_SRC=/path/to/vllm          # vLLM's source, same version as on the GPU machine
     ./prebuild.sh build vllm_moe       /path/cache -j 10       # every setting vLLM's MoE tuning tries
     ./prebuild.sh build vllm_attention /path/cache  -j 10      # attention and KV cache for 10 common model shapes
