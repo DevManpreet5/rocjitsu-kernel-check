@@ -1,0 +1,12 @@
+# made while running
+/venv/
+/tritons/
+/third_party/
+/build/
+/cache/
+/logs/
+/run/
+/tmp/
+__pycache__/
+*.pyc
+*.hsaco
