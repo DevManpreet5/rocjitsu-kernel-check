@@ -1,10 +1,28 @@
-# Is bug 1 new? Comparison with the known reports
+# Triton's ping-pong schedule gives wrong output on the MI350X
 
-**Answer: yes, as far as I can tell. The cause is different from all the reports below, none of their fixes helps, and I found no public report of it. It is still there in triton-lang main of 23 December 2026.**
+**In short:** Triton's "block ping-pong" schedule is on by default. If the loop also has barriers of its own, the two halves of the threads end up in the wrong steps, and one half overwrites shared memory that the other half still has to read. The output is wrong, without any error.
 
-All of this ran in the emulator. Nothing here is proven on a real MI350X or MI355X yet; `mi355x/pingpong_check.py` is made for that.
+| | |
+|---|---|
+| **Seen on** | emulated MI350X (`gfx950`), Triton 3.8.0, 3.9.0, AMD's nightly and triton-lang main of 23 December 2026 |
+| **Not proven yet** | on a real MI350X or MI355X. [`mi355x/pingpong_check.py`](../mi355x/README.md) is made for that and takes about a minute |
+| **Until there is a fix** | `TRITON_HIP_USE_BLOCK_PINGPONG=0`, with an empty Triton cache |
+| **Is it new?** | As far as I can tell, yes. The cause is different from all the reports below, none of their fixes helps, and I found no public report of it. I haven't filed one yet |
 
-## The cause of bug 1
+The [post](https://devmanpreet5-portfolio.vercel.app/blog2/index.html) explains the same thing with moving pictures. In the tables below, this bug is called "bug 1".
+
+**On this page:** [Who is affected](#who-is-affected) · [The cause](#the-cause) · [Which K shows it](#which-k-shows-it) · [Known reports](#the-known-reports-next-to-it) · [Triton main](#newest-triton-lang-main) · [Repeat it](#repeat-it)
+
+## Who is affected
+You need all of these:
+- an MI350X or MI355X
+- `tl.dot_scaled` with 256 x 256 tiles and 8 warps
+- a loop with at least 2 rounds that also passes data through shared memory, for example because it rounds its input to FP4
+- row lengths that let Triton use ping-pong, see [Which K shows it](#which-k-shows-it)
+
+In aiter, that is `batched_gemm_a16wfp4` with one of its shipped settings (N = 8192, K = 8192, more than 256 rows).
+
+## The cause
 Ping-pong lets waves 0-3 ("lower half") run one barrier ahead of waves 4-7 ("upper half"). That is only safe if the loop has just the barriers that ping-pong planned for.
 Rounding A to FP4 adds steps that pass data through shared memory, and each step brings its own barriers. The loop then has 8 barriers, so the two halves are in the wrong steps at the same time:
 
@@ -28,6 +46,36 @@ Every wait is there and every wave passes every barrier. The barriers just pair 
 |---|---|---|
 | A rounded inside the loop | 20,471 of 65,536 values wrong, 9 races | right, 0 races |
 | A already in FP4 | right, 1 report (see "Side find") | right, 0 races |
+
+## Which K shows it
+**With tightly packed rows, K must be a multiple of 512. A test with K = 768 passes and proves nothing.** (Tests of 27 December, Triton 3.9.0, emulated MI350X.)
+
+Each loop round covers 256 of K, and each row of the second matrix has one scale for every 32 numbers. Triton uses ping-pong only if the number of scales per row is a multiple of 16.
+
+| K | loop rounds | scales per row | output |
+|---:|---:|---:|---|
+| 256 | 1 | 8 | right |
+| 512 | 2 | 16 | **wrong** |
+| 768 | 3 | 24 | right |
+| 1024 | 4 | 32 | **wrong** |
+| 1280 | 5 | 40 | right |
+| 1536 | 6 | 48 | **wrong** |
+| 1792 | 7 | 56 | right |
+| 2048 | 8 | 64 | **wrong** |
+
+Is it the number of rounds or the length of the rows? Five more runs with unused space at the end of each row separate the two:
+
+| loop rounds | scales per row | output |
+|---:|---:|---|
+| 3 | 32 | **wrong** |
+| 5 | 48 | **wrong** |
+| 4 | 40 | right |
+| 2 | 24 | right |
+| 1 | 16 | right |
+
+So the bug follows the row length. The last row is right because a single round has no second round to collide with.
+
+Repeat the first table with `scripts/emu.sh gfx950 3.9.0 repro/triton_pingpong_race.py -- rounds=3` and other numbers of rounds. The script always packs its rows tightly, so it can't do the second table.
 
 ## The known reports next to it
 I ran the public script of each report, with one line changed (see `repro/README.md`). The race detector flagged all three on the broken version. These three are confirmed on real GPUs by their authors. The emulator's output was right in all three, so there the race report is the only sign.
@@ -81,6 +129,8 @@ The normal FP4 matmul (A already in FP4) has 2 shared-memory reads still open at
 ## Repeat it
 ```
 scripts/emu.sh gfx950 3.9.0 mi355x/pingpong_check.py -- --seconds 1 --sizes 1x4      # the MI355X test in the emulator: FAIL
+scripts/emu.sh gfx950 3.9.0 repro/triton_pingpong_race.py                            # the smallest version: WRONG
+scripts/emu.sh gfx950 3.9.0 repro/triton_pingpong_race.py TRITON_HIP_USE_BLOCK_PINGPONG=0      # schedule off: OK
 scripts/emu.sh gfx950 3.9.0 repro/pingpong_control.py -- round                       # rounding inside the loop: WRONG
 scripts/emu.sh gfx950 3.9.0 repro/pingpong_control.py -- noround                     # the control: OK
 scripts/emu.sh gfx950 3.8.0 third_party/rocm_triton_985.py -- --reps 2 --n 256       # the three public scripts, after changing one line each

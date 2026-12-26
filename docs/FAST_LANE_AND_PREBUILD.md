@@ -1,5 +1,9 @@
 # GEAK fast lane, prebuilt vLLM kernels, and two more tests
-Work of 2026-12-25, on a PC without an AMD GPU. Emulator times mean nothing, so there are none here.
+Work of 25 December 2026, on a PC without an AMD GPU. Emulator times mean nothing, so there are none here. GPU times were measured on an NVIDIA A4000.
+
+**On this page:** [GEAK lane](#1-geak-cpu-fast-lane-works-calculated-saving-28-to-35--of-gpu-test-time) · [vLLM kernels](#2-part-1-mi300x-kernels-can-be-built-ahead-without-a-gpu) · [geometric-nn-ops](#3-part-2-amds-geometric-nn-ops) · [The checker](#4-part-3-one-command-that-says-pass-or-fail)
+
+How to use the tools: [`geak-lane/`](../geak-lane/README.md) · [`vllm-prebuild/`](../vllm-prebuild/README.md) · [`check/`](../check/README.md)
 
 ## 1. GEAK CPU fast lane: works. Calculated saving: 28 to 35 % of GPU test time
 With `geak-lane/`, a copy of AMD's public GEAK V5 checks each new kernel in the emulator before the GPU test. It is off by default: one new folder and 9 changed lines, installed with `geak-lane/install.sh GEAK_DIR`.

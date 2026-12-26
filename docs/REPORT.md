@@ -1,8 +1,14 @@
-# rocJITsu test, 2026-12-25
+# Report: can an emulator catch broken AMD GPU kernels?
+
+All tests, numbers, false alarms and limits behind the [post](https://devmanpreet5-portfolio.vercel.app/blog2/index.html). The tests ran on 25 December 2026, and the ones about K on 27 December.
 
 **Answer: yes, the emulator catches most broken AMD kernels on a normal PC, without an AMD GPU.** In the final test it found all 45 planted bugs and rejected none of 246 harmless changes. Writes outside a buffer are only caught because my scripts put guard areas around every buffer; the emulator itself often misses them. It needs three checks together (output, guard areas, race detector), because each one misses bugs that another finds. **It can't say anything about speed:** emulator times mean nothing, so this report has no speed results.
 
-The GEAK fast lane and the prebuilt kernels are in `FAST_LANE_AND_PREBUILD.md`.
+**On this page:** [Big scans](#results-of-the-big-scans) · [False alarms](#false-alarms-on-amds-known-good-kernels) · [New bugs](#real-bugs-nobody-has-reported-yet) · [Safety](#safety) · [First tests](#details-of-the-first-tests) · [Ten GEAK kernels](#ten-more-geak-kernels) · [Split-K](#split-k-matmul-in-aiter-wrong-output-confirmed-on-a-real-gpu) · [MoE routing](#moe-routing-second-check) · [Limits](#what-did-not-work-and-limits) · [Check new kernels](#how-to-check-new-kernels-with-it)
+
+**On other pages:** [the Triton bug](PINGPONG_BUG.md) · [the GEAK lane and the prebuilt vLLM kernels](FAST_LANE_AND_PREBUILD.md)
+
+**What is not in this repo:** the scripts that ran the big scans over whole collections, and their raw logs. The numbers below come from those runs. The checker, the sandbox, the planted bugs of the small matmul and one script per finding are all here, so you can repeat each finding, but not a whole scan with one command.
 
 ## Results of the big scans
 | What | Tried | Ran | Result |
@@ -32,7 +38,8 @@ The GEAK fast lane and the prebuilt kernels are in `FAST_LANE_AND_PREBUILD.md`.
 ## Real bugs nobody has reported yet
 "Not reported" means I found no public issue or pull request with several searches on 2026-12-25. Scripts are in `repro/`.
 1. **Triton, wrong output on MI350X:** the "block ping-pong" schedule (on by default) breaks when the loop has barriers of its own. `triton_pingpong_race.py`. How I know:
-   - All inputs are 1, so every output must be K. A quarter to a half of the cells hold only one loop round. Same on Triton 3.8.0, 3.9.0, the nightly and main of 23 December. Comparison with the known reports: `BUG1.md`.
+   - All inputs are 1, so every output must be K. A quarter to a half of the cells hold only one loop round. Same on Triton 3.8.0, 3.9.0, the nightly and main of 23 December. Comparison with the known reports: [PINGPONG_BUG.md](PINGPONG_BUG.md).
+   - It depends on K: with tightly packed rows, only multiples of 512 are wrong ([table](PINGPONG_BUG.md#which-k-shows-it)).
    - `TRITON_HIP_USE_BLOCK_PINGPONG=0` gives the right output and no race report.
    - It is not the known LLVM bug: ROCm's own compiler gives wrong output from the same Triton code too, and a separate trace of the machine code shows that the running sums are handled correctly.
    - The schedule adds one barrier for half of the threads. Followed step by step, one half's write and the other half's read fall into the same step (8 of 8 reports).
