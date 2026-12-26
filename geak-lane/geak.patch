@@ -1,0 +1,39 @@
+--- a/geakx/stages/optimize/measure.sh
++++ b/geakx/stages/optimize/measure.sh
+@@ -31,7 +31,13 @@
+ # the budget anyway.
+ default_measure() {
+   local here; here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../engine/campaign" && pwd)" || return 78
+-  ( timeout "$MEASURE_TIMEOUT" python3 "$here/run_task_entry.py" "$TASK_DIR" unittest.py 201>&- ) \
++  # Optional CPU fast lane (cpu_lane/README.md). Off unless GEAK_CPU_LANE is 1 or timing.
++  local reuse=()
++  if [ "${GEAK_CPU_LANE:-0}" != 0 ]; then
++    . "$(dirname "${BASH_SOURCE[0]}")/cpu_lane/hook.sh"
++    cpu_lane_before_gpu "$here" || return 0
++  fi
++  ( timeout "$MEASURE_TIMEOUT" python3 "$here/run_task_entry.py" "$TASK_DIR" unittest.py "${reuse[@]}" 201>&- ) \
+       > "$RUN/.measure.log" 2>&1
+   local measure_rc=$?
+   # This is transport metadata for retention, not a second interpretation of the UT.
+--- a/geakx/engine/campaign/scheduler.py
++++ b/geakx/engine/campaign/scheduler.py
+@@ -783,7 +783,7 @@
+         "MIN_IMPROVE": str(args.min_improve),
+     }
+     for k in ("GEAK_ROOT", "WORKLOAD_AGENT_ENV_FILE", "WORKLOAD_AGENT_STATE_BASE",
+-              "WORKLOAD_AGENT_MODEL", "EXTRA_STEER"):
++              "WORKLOAD_AGENT_MODEL", "EXTRA_STEER", "GEAK_CPU_LANE"):
+         if os.environ.get(k):
+             args.worker_env[k] = os.environ[k]
+     if args.evidence_root is not None:
+--- a/geakx/engine/campaign/worker.sh
++++ b/geakx/engine/campaign/worker.sh
+@@ -241,7 +241,7 @@
+ measure() {
+   TASK_DIR="$TASK_DIR" RUN_DIR="$RUN" MEASURE_TIMEOUT="$MEASURE_TIMEOUT" \
+     MEASURE_NATIVE_RC_FILE="$MEASURE_NATIVE_RC_FILE" \
+-    bash "$SKILL_ROOT/measure.sh" 201>&-
++    LANE_KEEP_ABOVE="$BEST" KEEP_THRESHOLD="$KEEP_THRESHOLD" bash "$SKILL_ROOT/measure.sh" 201>&-
+ }
+ 
+ measure_and_retain() {  # <sweep number>; leaves the unchanged measure output in M
