@@ -25,7 +25,7 @@ for f in filter(os.path.exists, files):
     except SyntaxError as e: bad.append(f"{f}: {e}")
     if f.endswith(".md"):
         body = re.sub(r"```.*?```", "", text(f), flags=re.S)
-        for link in re.findall(r"\]\(([^)\s]+)\)", body):
+        for link in re.findall(r"\]\(([^)\s]+)\)", body) + re.findall(r'(?:src|srcset|href)="([^"]+)"', body):
             if re.match(r"[a-z]+:", link): continue
             path, _, name = link.partition("#"); target = os.path.normpath(os.path.join(os.path.dirname(f), path)) if path else f
             if not os.path.exists(target): bad.append(f"{f}: {link} does not exist")

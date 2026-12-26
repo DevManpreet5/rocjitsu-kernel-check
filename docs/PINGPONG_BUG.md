@@ -23,6 +23,20 @@ You need all of these:
 In aiter, that is `batched_gemm_a16wfp4` with one of its shipped settings (N = 8192, K = 8192, more than 256 rows).
 
 ## The cause
+Ping-pong as planned: one half of the waves multiplies while the other half loads, and at every barrier they swap.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="img/pingpong-dark.gif">
+  <img src="img/pingpong-light.gif" width="860" alt="Animation of ping-pong as planned. Waves 0 to 3 multiply while waves 4 to 7 load, and at every barrier they swap.">
+</picture>
+
+What happens in this loop, between the same two barriers:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="img/breaks-dark.gif">
+  <img src="img/breaks-light.gif" width="860" alt="Animation between two barriers. Waves 0 to 3 write to shared memory after 171 instructions. Waves 4 to 7 read the same place after 592 instructions and get the overwritten data.">
+</picture>
+
 Ping-pong lets waves 0-3 ("lower half") run one barrier ahead of waves 4-7 ("upper half"). That is only safe if the loop has just the barriers that ping-pong planned for.
 Rounding A to FP4 adds steps that pass data through shared memory, and each step brings its own barriers. The loop then has 8 barriers, so the two halves are in the wrong steps at the same time:
 
@@ -48,6 +62,11 @@ Every wait is there and every wave passes every barrier. The barriers just pair 
 | A already in FP4 | right, 1 report (see "Side find") | right, 0 races |
 
 ## Which K shows it
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="img/which-k-dark.png">
+  <img src="img/which-k-light.png" width="860" alt="Loop rounds against scales per row. All wrong results are in the columns 16, 32, 48 and 64. K = 1024 gives wrong output.">
+</picture>
+
 **With tightly packed rows, K must be a multiple of 512. A test with K = 768 passes and proves nothing.** (Tests of 27 December, Triton 3.9.0, emulated MI350X.)
 
 Each loop round covers 256 of K, and each row of the second matrix has one scale for every 32 numbers. Triton uses ping-pong only if the number of scales per row is a multiple of 16.
